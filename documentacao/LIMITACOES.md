@@ -32,7 +32,7 @@ As correções propostas para as limitações da análise, com ganhos e riscos, 
 - **Gabarito das suítes.** O esperado dos testes de DF/CF vem da análise estática em Java, e vários testes têm a asserção comentada; não é uma verdade independente.
 - **Traduções.** Traduzir as samples de Java para JavaScript pode mudar a semântica; mitigado comparando três traduções (JSweet, JSweet + IA, só IA), que deram o mesmo resultado.
 - **Mapas de linhas.** O mapa ignora diferenças de espaço e conta linhas iguais nos dois lados como do Left; foi validado contra o método da Amanda (`git blame -w -M`) em 447 amostras do Express (97% de concordância).
-- **Análise manual.** Feita por uma pessoa, sem segunda revisão independente; um conflito sorteado por amostra.
+- **Análise manual.** Foram analisados 30 registros: um sorteado por amostra (29) e o único OA, que não foi sorteado. Cada registro foi analisado por um dos três autores (10 para cada), sem segunda revisão independente; além disso, interferência depende da intenção de cada lado, inferida do código.
 
 ### Externa
 - **Amostra.** 38 projetos JavaScript com mais de 1.000 estrelas e merges até 2015 (coleta Newminerjs), com no máximo 50 amostras por projeto; os resultados podem não valer para código moderno ou para projetos de navegador.

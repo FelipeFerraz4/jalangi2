@@ -90,7 +90,7 @@ Com a opção C implementada:
 
 ### Origem
 
-A conferência da análise manual do Italo (`results/analise-manual/CONFERENCIA_ITALO.md`) e os primeiros casos da análise manual por conflito (aba *Conflitos sorteados*) mostraram que, em parte dos falsos positivos, o problema não é só "a mudança preserva o valor": são três regras da análise e do mapa que atribuem a uma branch código que ela não mudou de verdade.
+A conferência da análise manual do Italo (`results/analise-manual/CONFERENCIA_ITALO.md`) e a análise manual por registro (`results/analise-manual/analise_manual.xlsx`) mostraram que, em parte dos falsos positivos, o problema não é só "a mudança preserva o valor": são três regras da análise e do mapa que atribuem a uma branch código que ela não mudou de verdade.
 
 ### Os três mecanismos
 
@@ -126,7 +126,7 @@ Para cada um dos 384 registros do lote (`conflitos.csv`), classificar se depende
 - (b) a linha da operação não é a linha mapeada (comando de várias linhas);
 - (c) a linha está entre as "iguais nos dois lados" do mapa.
 
-Depois, contar quantas das 29 amostras deixam de ter conflito sem os registros de cada mecanismo, e comparar com a análise manual por conflito (aba *Conflitos sorteados*: as colunas "Existe um conflito do tipo que a ferramenta mencionou?" e "Interferência é real?" são o gabarito). Se os mecanismos explicam a maior parte dos falsos positivos, a correção melhora a precisão sem perder os casos reais (C17 e os que a análise manual confirmar). Qualquer correção tem de manter os 72 casos de OA, os 13 testes de DF/CF (inclusive o `ConfluenceBaseSample`, nas traduções do Italo) e os 33 toys.
+Depois, contar quantas das 29 amostras deixam de ter conflito sem os registros de cada mecanismo, e comparar com a análise manual (`results/analise-manual/analise_manual.xlsx`: as colunas "Teve ocorrência de fluxo?" e "Teve interferência?" são o gabarito; os 8 registros com "BUG:" nas observações são os erros de atribuição de linhas). Se os mecanismos explicam a maior parte dos falsos positivos, a correção melhora a precisão sem perder os casos reais (C17 e os que a análise manual confirmar). Qualquer correção tem de manter os 72 casos de OA, os 13 testes de DF/CF (inclusive o `ConfluenceBaseSample`, nas traduções do Italo) e os 33 toys.
 
 ### Decisão
 

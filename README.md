@@ -39,7 +39,18 @@ Este repositório é um fork do [Jalangi2](https://github.com/Samsung/jalangi2) 
 
 Das 976 amostras, 56% falharam por ambiente (código de navegador, bibliotecas globais, módulos nativos); dos 29 conflitos, 23 vieram da suíte de testes dos projetos. Em 7 dos 29, Left e Right alteraram funções diferentes, segundo a análise estática do Newminerjs: são interferências que passam por chamadas e estado compartilhado.
 
-**Análise manual:** em andamento. Os resultados serão colocados na aba *Conflitos sorteados* da planilha [`experiments/results/resultados.xlsx`](experiments/results/resultados.xlsx), e o material de cada caso está em [`experiments/results/analise-manual/`](experiments/results/analise-manual/).
+**Análise manual** (dados em [`experiments/results/analise-manual/`](experiments/results/analise-manual/))
+
+Foram analisados 30 registros: um sorteado de cada uma das 29 amostras com conflito e o único OA, que não foi sorteado. Cada autor analisou 10, com os critérios de [`CRITERIOS_FELIPE.md`](experiments/results/analise-manual/CRITERIOS_FELIPE.md).
+
+| Critério | OA | DF | CF | Total |
+|---|---:|---:|---:|---:|
+| Registros analisados | 1 | 24 | 5 | 30 |
+| Erro da ferramenta (atribuição de linhas) | 0 | 7 | 1 | 8 |
+| Fluxo confirmado | 1 | 17 | 4 | 22 |
+| Houve interferência | 0 | 8 | 1 | 9 |
+
+Os 8 erros da ferramenta vêm da atribuição de linhas: em todos, uma das linhas não foi alterada pelo lado indicado e herdou esse lado por uma chamada, por um comando de várias linhas ou por ser igual nos dois lados (item 2 de [`DECISOES_PENDENTES.md`](experiments/DECISOES_PENDENTES.md)).
 
 ## Como reproduzir
 

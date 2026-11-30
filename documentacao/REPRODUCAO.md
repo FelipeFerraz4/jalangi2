@@ -39,7 +39,7 @@ O SCAz.js é baixado no commit usado (`reproducao/fontes.sh`) para `dados/fontes
 make reproduzir-rapido
 ```
 
-Descompacta os dados publicados (`dados/`), roda as suítes (`experiments/results/dados/suites.json`) e gera a planilha `experiments/results/resultados.xlsx` com o funil, o lote, os conflitos, o cruzamento com o Newminerjs, as suítes e a aba da análise manual. O que estiver preenchido na aba *Conflitos sorteados* é mantido.
+Descompacta os dados publicados (`dados/`), roda as suítes (`experiments/results/dados/suites.json`) e gera a planilha `experiments/results/resultados.xlsx` com o funil, o lote, os conflitos, o cruzamento com o Newminerjs, as suítes e a análise manual. A análise manual e o estudo de tradução do Italo não são gerados: ficam em `experiments/results/analise-manual/analise_manual.xlsx` e `experiments/results/dados/estudo_traducao_italo.xlsx`, e são copiados para a planilha a cada geração.
 
 ### 3. Do zero: refazer coleta, clones e lote
 
