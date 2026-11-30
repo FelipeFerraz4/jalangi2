@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **A** (conflito direto, mesma função) |
-| Revisores | Felipe |
 | Projeto | [request__request](https://github.com/request/request) |
 | Merge | [`a353f4eeb3`](https://github.com/request/request/commit/a353f4eeb312ea378d34b624f5c4df33eefa152c) (2011-11-30T11:17:46+00:00) |
 | Base / Left / Right | [`43cd887a`](https://github.com/request/request/blob/43cd887a2d276c78352ed78f3756866520bb8800/main.js) / [`16db85c0`](https://github.com/request/request/blob/16db85c07e6c2516269299640fdddca6db7bc051/main.js) / [`594bab01`](https://github.com/request/request/blob/594bab012791c9bca304cbc3ac3fb9478cadb113/main.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -51,9 +50,9 @@ Estado: `Request#143.req` · registros: 1
 
 Pilha de chamadas no momento: main.js:503 → main.js:504
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [request__request](https://github.com/request/request) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

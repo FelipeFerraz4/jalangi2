@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **B** (conflito direto, funções diferentes ou sem correspondência) |
-| Revisores | Felipe, Priscila |
 | Projeto | [request__request](https://github.com/request/request) |
 | Merge | [`9863b27238`](https://github.com/request/request/commit/9863b27238fef25ff86a37f39ff3a0666755d1d1) (2014-10-16T16:02:50+00:00) |
 | Base / Left / Right | [`105e74bd`](https://github.com/request/request/blob/105e74bd5cff49a03b672bb5f247ff3c810ded65/request.js) / [`3622e712`](https://github.com/request/request/blob/3622e7122075d6463c08d74c60144f2ca502c72c/request.js) / [`4deda9dd`](https://github.com/request/request/blob/4deda9dd127054ba523b7e6ab5289198957f781d/request.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -660,9 +659,9 @@ Estado: `—` · registros: 1
 
 Pilha de chamadas no momento: request.js:1216
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [request__request](https://github.com/request/request) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

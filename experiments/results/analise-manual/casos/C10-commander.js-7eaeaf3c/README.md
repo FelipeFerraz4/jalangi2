@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **A** (conflito direto, mesma função) |
-| Revisores | Italo |
 | Projeto | [tj__commander.js](https://github.com/tj/commander.js) |
 | Merge | [`7eaeaf3c85`](https://github.com/tj/commander.js/commit/7eaeaf3c853f40432c977aa5e506ef31aec1fb10) (2015-06-22T02:39:58+00:00) |
 | Base / Left / Right | [`46f6628c`](https://github.com/tj/commander.js/blob/46f6628ced19c74a06c5557f548bc430d792fbdd/index.js) / [`f68ab32a`](https://github.com/tj/commander.js/blob/f68ab32a2fb6567bd9718286f4877cc2c0743d96/index.js) / [`3261f3e2`](https://github.com/tj/commander.js/blob/3261f3e20f30474f94dab7adadb4a91e03891283/index.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -83,9 +82,9 @@ Estado: `Command#17._name` · registros: 1
 // R 89     this._name = name || '';   // foi sobrescrita
 ```
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [tj__commander.js](https://github.com/tj/commander.js) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

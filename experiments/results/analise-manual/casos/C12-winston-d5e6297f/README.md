@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **A** (conflito direto, mesma função) |
-| Revisores | Felipe |
 | Projeto | [winstonjs__winston](https://github.com/winstonjs/winston) |
 | Merge | [`d5e6297f73`](https://github.com/winstonjs/winston/commit/d5e6297f7373964236c8138e36cbb55a5e6038a9) (2014-12-30T18:56:09+00:00) |
 | Base / Left / Right | [`9004938e`](https://github.com/winstonjs/winston/blob/9004938e842ea315aae6b32eca3c80a98ffa95ae/lib/winston/common.js) / [`8295982d`](https://github.com/winstonjs/winston/blob/8295982d0d7680a3378acfcb93d8c0a42273ddab/lib/winston/common.js) / [`39ea9901`](https://github.com/winstonjs/winston/blob/39ea990176e884ef00dd115eaede9a22d55d1f4f/lib/winston/common.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -1137,9 +1136,9 @@ Estado: `msg` · registros: 1 · via parâmetro: 1
 
 Pilha de chamadas no momento: common.js:214
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [winstonjs__winston](https://github.com/winstonjs/winston) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

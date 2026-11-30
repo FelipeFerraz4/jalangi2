@@ -1,24 +1,32 @@
 """Gera experiments/results/resultados.xlsx, que concentra todos os resultados do trabalho.
 
 Abas: Leia-me, Funil, Resultado consolidado, Projetos, Amostras, Conflitos, Mesma função, Casos (29),
-Análise - <revisor> (uma por pessoa), Concordância, Amanda (OA), DF-CF (13), Traduções (Italo), Toys.
+Análise manual, Amanda (OA), DF-CF (13), Traduções (Italo), Toys.
 
-Se o arquivo já existir, o que foi preenchido nas abas "Análise - <revisor>" é lido e mantido (casado pelo
-número do caso), então a planilha pode ser regenerada depois de a análise manual começar.
+A análise manual fica num arquivo próprio, experiments/results/analise-manual/analise_manual.xlsx (aba
+"Análise manual"), que é a fonte: a aba é copiada para resultados.xlsx a cada geração, e uma cópia em CSV
+(analise_manual.csv) é gravada ao lado para leitura no GitHub. Edite a análise só no analise_manual.xlsx.
+Sem esse arquivo, a aba "Conflitos sorteados" é gerada vazia (um registro sorteado por amostra), como modelo
+para refazer a análise; o que já estiver preenchido nela em resultados.xlsx é mantido.
 
 Entradas:
-  ~/Documentos/wild/execucoes/lote/{resultados,conflitos,resumo_projetos,tabela_mesma_funcao}.csv  (lote)
+  dados/lote/{resultados,conflitos,resumo_projetos,tabela_mesma_funcao}.csv  (lote publicado; --lote para outro)
   experiments/results/analise-manual/casos.json   (gerar_casos.js)
+  experiments/results/analise-manual/analise_manual.xlsx (análise manual; opcional)
+  experiments/results/dados/estudo_traducao_italo.xlsx   (estudo de tradução do Italo, colado em "Traduções (Italo)"; opcional)
   experiments/results/dados/suites.json           (coletar_suites.js)
-  ../Newminerjs/dataset/resumo.json               (funil da coleta)
+  dados/coleta/newminerjs_resumo.json             (funil da coleta; cópia do dataset/resumo.json do Newminerjs)
 
-Uso: python3 experiments/results/gerar_planilha.py [--lote DIR] [--newminerjs DIR] [--branch master]
+Uso: python3 experiments/results/gerar_planilha.py [--lote DIR] [--resumo-coleta ARQ] [--branch master]
+A raiz dos dados vem da variável DADOS (padrão: a pasta dados/ do repositório).
 Requer openpyxl (pip install openpyxl).
 """
 import argparse
+import copy
 import csv
 import json
 import os
+import random
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -31,7 +39,6 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-REVIEWERS = ['Felipe', 'Italo', 'Priscila']
 GITHUB = 'https://github.com/FelipeFerraz4/jalangi2/tree/{branch}/experiments/results/analise-manual/'
 GENERATED = re.compile(r'(^|/)(dist|build|out|vendor)/|\.min\.js$|(^|/)bundle')
 
@@ -55,10 +62,51 @@ FILL_COLUMNS = [
     ('Tempo gasto (min)', 10, None),
     ('Observações', 40, None),
 ]
-FINAL_COLUMNS = ['Veredito final (após discussão)', 'Tipo final']
-INFO_COLUMNS = [('Caso', 7), ('Grupo', 7), ('Revisores', 16), ('Projeto', 22), ('Arquivo', 30), ('Pasta no GitHub', 18),
-                ('Executado por', 12), ('OA', 5), ('DF', 5), ('CF', 5), ('Pares de linhas', 8), ('Diretos', 8), ('Transitivos', 10),
-                ('Via parâmetro', 10), ('Mesma função? (Newminerjs)', 16), ('Conflitos detectados (resumo)', 50)]
+SAMPLE_SHEET = 'Conflitos sorteados'
+MANUAL_FILE = os.path.join(HERE, 'analise-manual', 'analise_manual.xlsx')
+MANUAL_CSV = os.path.join(HERE, 'analise-manual', 'analise_manual.csv')
+MANUAL_SHEET = 'Análise manual'
+# Estudo de tradução do Italo (custo em tokens, resultado por amostra, todas as execuções, achados), mantido
+# à mão a partir do tjtjdf: é colado na aba "Traduções (Italo)", nas mesmas linhas, abaixo do que é gerado
+TRANSLATION_STUDY = os.path.join(HERE, 'dados', 'estudo_traducao_italo.xlsx')
+SAMPLE_SEED = 20261123  # 1 conflito sorteado por amostra; semente fixa para o sorteio ser reproduzível
+# Colunas que o revisor preenche. O "como a ferramenta chegou à ocorrência" não está aqui: sai dos dados (coluna automática)
+SAMPLE_FILL = [
+    ('Tipo de fluxo detectado e justificativa', 45, None),
+    ('Teve interferência?', 14, ['Sim', 'Não']),
+    ('Tipo de interferência', 24, ['Triângulo superior', 'Triângulo lateral', 'Losango', 'Mais de um', 'N/A']),
+    ('Possíveis conflitos semânticos', 16, ['Sim', 'Não', 'Inconclusivo']),
+    ('Justificativa (interferência / possível conflito semântico)', 45, None),
+    ('Evidência', 50, None),
+    ('Confiança', 11, ['Alta', 'Média', 'Baixa']),
+    ('Observações', 40, None),
+]
+# Nomes que essas colunas já tiveram: as respostas gravadas com eles também são lidas ao regenerar
+SAMPLE_ALIASES = {
+    'Evidência (trecho de código e justificativa)': 'Evidência',
+}
+
+
+def how_detected(g):
+    """Como a ferramenta chegou ao conflito, a partir dos dados (sem julgamento): de onde veio a branch de cada linha,
+    se o fluxo é transitivo e se passou por parâmetro."""
+    parts = []
+    for side, line, orig in ((g['primeiro'], g['linha1'], g['origem1']), (g['segundo'], g['linha2'], g['origem2'])):
+        if 'igual nos dois lados' in orig:
+            parts.append(f'{side} {line}: linha igual nos dois lados')
+        elif 'várias linhas' in orig:
+            parts.append(f'{side} {line}: comando de várias linhas ou chamada não registrada')
+        elif 'herdou' in orig:
+            parts.append(f'{side} {line}: herdou pela pilha (chamada na linha {orig.split("linha")[-1].strip(" )")})')
+        elif orig:
+            parts.append(f'{side} {line}: {orig.strip("() ")}')
+    if not parts:
+        parts.append('as duas linhas foram alteradas pelos lados')
+    if 'transitivo' in (g['natureza'] or ''):
+        parts.append('fluxo transitivo')
+    if g['via_parametro']:
+        parts.append('via parâmetro')
+    return '; '.join(parts)
 
 
 def read_csv(path, sep=';'):
@@ -114,6 +162,39 @@ def title(ws, text, row=1, size=14):
     ws.cell(row=row, column=1, value=text).font = Font(bold=True, size=size)
 
 
+def copy_sheet(src, dst):
+    """Copia valores, estilos, larguras, alturas, células mescladas, links, filtros e listas de uma aba para outra."""
+    for row in src.iter_rows():
+        for c in row:
+            d = dst.cell(row=c.row, column=c.column, value=c.value)
+            if c.has_style:
+                d.font, d.fill, d.border = copy.copy(c.font), copy.copy(c.fill), copy.copy(c.border)
+                d.alignment, d.number_format, d.protection = copy.copy(c.alignment), c.number_format, copy.copy(c.protection)
+            if c.hyperlink:
+                d.hyperlink = c.hyperlink.target
+    for key, dim in src.column_dimensions.items():
+        dst.column_dimensions[key].width = dim.width
+    for key, dim in src.row_dimensions.items():
+        dst.row_dimensions[key].height = dim.height
+    for rng in src.merged_cells.ranges:
+        dst.merge_cells(str(rng))
+    for dv in src.data_validations.dataValidation:
+        dst.add_data_validation(copy.copy(dv))
+    if src.freeze_panes:
+        dst.freeze_panes = src.freeze_panes
+    if src.auto_filter.ref:
+        dst.auto_filter.ref = src.auto_filter.ref
+
+
+def write_manual_csv(ws, path):
+    """Grava a aba da análise manual em CSV (separador ;), só as linhas com conteúdo."""
+    with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f, delimiter=';', lineterminator='\n')
+        for row in ws.iter_rows(values_only=True):
+            if any(v not in (None, '') for v in row):
+                w.writerow(['' if v is None else v for v in row])
+
+
 def keep_manual(path):
     """Lê o que já foi preenchido nas abas de revisor: {revisor: {caso: {coluna: valor}}}."""
     kept = {}
@@ -123,40 +204,30 @@ def keep_manual(path):
         wb = load_workbook(path)
     except Exception:
         return kept
-    names = [h for h, _, _ in FILL_COLUMNS]
-    for who in REVIEWERS:
-        name = f'Análise - {who}'
-        if name not in wb.sheetnames:
-            continue
-        ws = wb[name]
-        heads = [c.value for c in ws[1]]
-        if 'Caso' not in heads:
-            continue
-        ci = heads.index('Caso')
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            if not row or not row[ci]:
-                continue
-            vals = {h: row[heads.index(h)] for h in names if h in heads and row[heads.index(h)] not in (None, '')}
-            if vals:
-                kept.setdefault(who, {})[row[ci]] = vals
-    if 'Concordância' in wb.sheetnames:
-        ws = wb['Concordância']
+    if SAMPLE_SHEET in wb.sheetnames:
+        ws = wb[SAMPLE_SHEET]
         heads = [c.value for c in ws[1]]
         if 'Caso' in heads:
             ci = heads.index('Caso')
+            names = [h for h, _, _ in SAMPLE_FILL]
             for row in ws.iter_rows(min_row=2, values_only=True):
-                if not row or not row[ci] or not str(row[ci]).startswith('C'):
+                if not row or not row[ci]:
                     continue
-                vals = {h: row[heads.index(h)] for h in FINAL_COLUMNS if h in heads and row[heads.index(h)] not in (None, '')}
+                vals = {}
+                for k, h in enumerate(heads):
+                    target = SAMPLE_ALIASES.get(h, h)
+                    if target in names and k < len(row) and row[k] not in (None, ''):
+                        vals[target] = row[k]
                 if vals:
-                    kept.setdefault('_final', {})[row[ci]] = vals
+                    kept.setdefault('_sorteio', {})[row[ci]] = vals
     return kept
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--lote', default=os.path.expanduser('~/Documentos/wild/execucoes/lote'))
-    ap.add_argument('--newminerjs', default=os.path.join(os.path.dirname(REPO), 'Newminerjs'))
+    dados = os.path.abspath(os.environ.get('DADOS', os.path.join(REPO, 'dados')))
+    ap.add_argument('--lote', default=os.path.join(dados, 'lote'))
+    ap.add_argument('--resumo-coleta', default=os.path.join(dados, 'coleta', 'newminerjs_resumo.json'))
     ap.add_argument('--branch', default='master')
     ap.add_argument('--out', default=os.path.join(HERE, 'resultados.xlsx'))
     a = ap.parse_args()
@@ -167,8 +238,9 @@ def main():
     T = read_csv(os.path.join(a.lote, 'tabela_mesma_funcao.csv'))
     casos = json.load(open(os.path.join(HERE, 'analise-manual', 'casos.json'), encoding='utf-8'))
     suites = json.load(open(os.path.join(HERE, 'dados', 'suites.json'), encoding='utf-8'))
-    nm = json.load(open(os.path.join(a.newminerjs, 'dataset', 'resumo.json'), encoding='utf-8'))
-    kept = keep_manual(a.out)
+    nm = json.load(open(a.resumo_coleta, encoding='utf-8'))
+    manual = load_workbook(MANUAL_FILE)[MANUAL_SHEET] if os.path.exists(MANUAL_FILE) else None
+    kept = {} if manual else keep_manual(a.out)
     gh = GITHUB.format(branch=a.branch)
     case_of = {c['sample_id']: c['id'] for c in casos}
 
@@ -188,7 +260,7 @@ def main():
     ws.column_dimensions['B'].width = 110
     title(ws, 'Resultados: análise dinâmica de conflitos de merge (OA, DF, CF) com Jalangi2')
     lines = [
-        ('Gerada por', 'experiments/results/gerar_planilha.py (não edite as abas de dados à mão: regenere). As abas "Análise - <nome>" podem ser preenchidas e são mantidas ao regenerar.'),
+        ('Gerada por', 'experiments/results/gerar_planilha.py (não edite esta planilha à mão: regenere). A aba "Análise manual" é copiada de experiments/results/analise-manual/analise_manual.xlsx: edite a análise lá.'),
         ('Suítes', f'commit {suites["commit"]}, coletadas em {suites["gerado_em"][:10]} (experiments/results/coletar_suites.js)'),
         ('', ''),
         ('Funil', 'Da coleta Newminerjs (merges até 2015) até as amostras com conflito.'),
@@ -197,17 +269,15 @@ def main():
         ('Amostras', 'Uma linha por amostra do lote (976): execução, erro, cobertura de L e R, OA/DF/CF.'),
         ('Conflitos', 'Um registro de conflito por linha (375), com a direção e o caso da análise manual.'),
         ('Mesma função', 'Cruzamento com a análise estática do Newminerjs ("Left e Right alteraram a mesma função?").'),
-        ('Casos (29)', 'As 29 amostras com conflito, com grupo, revisores e link da pasta no GitHub.'),
-        ('Análise - <nome>', 'A análise manual de cada revisor: 15 casos por pessoa. Preencha só as colunas amarelas.'),
-        ('Concordância', 'Junta automaticamente as respostas dos três revisores; nos casos com dois revisores mostra se concordam. A coluna "Veredito final" é preenchida depois da discussão.'),
+        ('Casos (29)', 'As 29 amostras com conflito, com grupo e link da pasta no GitHub.'),
+        ('Análise manual', '30 registros analisados manualmente: um sorteado de cada amostra (29, semente 20261123) e o único OA, que não foi sorteado (C30, da mesma amostra do C10). Cada registro foi analisado por um autor (coluna "Analisado por"); "BUG:" no início das observações marca erro de atribuição de linhas da ferramenta.'),
         ('Amanda (OA)', '72 casos de Overriding Assignment do SCAz.js (Moraes et al., SBLP 2024).'),
         ('DF-CF (13)', '13 testes de DF e CF do conflict-static-analysis (Santos et al., 2023), traduções do Italo.'),
-        ('Traduções (Italo)', 'Os mesmos casos nas traduções A (JSweet), B (JSweet + IA) e C (só IA), mais 6 testes de confluência SVFA.'),
+        ('Traduções (Italo)', 'Os mesmos casos nas traduções A (JSweet), B (JSweet + IA) e C (só IA), mais 6 testes de confluência SVFA. Abaixo, o estudo de tradução do Italo (custo em tokens, resultado por amostra, execuções e achados), copiado de experiments/results/dados/estudo_traducao_italo.xlsx.'),
         ('Toys', '33 programas pequenos que exercitam cada regra da análise (sem gabarito).'),
         ('', ''),
-        ('Como fazer a análise manual', '1. Abra a sua aba. 2. Para cada caso, abra a pasta no GitHub (coluna "Pasta no GitHub"): o README.md mostra cada conflito com o código das linhas de L, R e base; base.js, left.js, right.js e merge.js são as quatro versões e diff_left/diff_right o que cada lado mudou. 3. Decida se a interferência é real: o comportamento do merge depende das duas mudanças juntas de um jeito que nenhuma das duas produz sozinha? 4. Preencha as colunas amarelas.'),
+        ('Como fazer a análise manual', 'Os critérios estão em experiments/results/analise-manual/CRITERIOS_FELIPE.md. Para refazer do zero, gere a planilha sem o analise_manual.xlsx: sai a aba "Conflitos sorteados", vazia. 1. Abra essa aba: uma linha por caso, com um conflito sorteado. 2. Abra a pasta do caso (coluna "Pasta no GitHub"): merge_anotado.js mostra [L], [R] e o papel de cada linha nos conflitos (◀ #n, o mesmo número da aba); diff_left/diff_right mostram o que cada lado mudou. 3. Se uma linha "herdou" a branch, julgue a linha indicada. Compare base + só L, base + só R e o merge: o merge tem um comportamento que nenhum dos dois produz sozinho, ou quebra o que um lado queria? 4. Preencha as colunas amarelas.'),
         ('Grupos', 'A: conflito direto e mesma função (candidatos mais fortes). B: conflito direto em funções diferentes (interferência indireta). C: só transitivo ou arquivo gerado (suspeitos de falso positivo).'),
-        ('Divisão', '29 casos, 15 por pessoa: 16 casos têm dois revisores (para medir a concordância; 6, 5 e 5 por dupla) e 13 têm um.'),
         ('Leitura de DF/OA/CF', 'DF: a linha de um lado produz um valor que a linha do outro lado consome. OA: a escrita de um lado sobrescreve a do outro com valor diferente. CF: valores de L e de R se encontram num comando da base. Direto: o valor vai da escrita ao uso; transitivo: passa por outros valores; via parâmetro: entrou numa função por parâmetro.'),
     ]
     for i, (k, v) in enumerate(lines, 3):
@@ -353,110 +423,93 @@ def main():
 
     # ---------------- Casos (29) ----------------
     ws = wb.create_sheet('Casos (29)')
-    cols = ['Caso', 'Grupo', 'Revisores', 'Projeto', 'Arquivo', 'Pasta no GitHub', 'Merge', 'Executado por', 'OA', 'DF', 'CF', 'Registros',
+    cols = ['Caso', 'Grupo', 'Projeto', 'Arquivo', 'Pasta no GitHub', 'Merge', 'Executado por', 'OA', 'DF', 'CF', 'Registros',
             'Pares de linhas', 'Diretos', 'Transitivos', 'Via parâmetro', 'Mesma função? (Newminerjs)', 'Conflitos detectados (resumo)']
-    header(ws, 1, cols, [7, 7, 16, 22, 30, 18, 12, 12, 5, 5, 5, 9, 8, 8, 10, 10, 30, 60])
+    header(ws, 1, cols, [7, 7, 22, 30, 18, 12, 12, 5, 5, 5, 9, 8, 8, 10, 10, 30, 60])
     for i, c in enumerate(casos, 2):
-        vals = [c['id'], c['grupo'], ' + '.join(c['revisores']), c['projeto'], c['arquivo'], None, c['merge'][:10],
+        vals = [c['id'], c['grupo'], c['projeto'], c['arquivo'], None, c['merge'][:10],
                 'testes' if c['modo'] == 'testes' else 'arquivo', c['OA'], c['DF'], c['CF'], c['registros'], c['pares'], c['diretos'],
                 c['transitivos'], c['via_parametro'], c['mesma_funcao_detalhe'], c['pares_resumo']]
         for k, v in enumerate(vals, 1):
             cell = ws.cell(row=i, column=k, value=v)
             cell.alignment = WRAP
-        link = ws.cell(row=i, column=6, value=c['pasta'].split('/')[-1])
+        link = ws.cell(row=i, column=5, value=c['pasta'].split('/')[-1])
         link.hyperlink = gh + c['pasta']
         link.font = Font(color='0563C1', underline='single')
-        ws.cell(row=i, column=7).hyperlink = c['url']
+        ws.cell(row=i, column=6).hyperlink = c['url']
         ws.cell(row=i, column=2).fill = GROUP[c['grupo']]
     ws.freeze_panes = 'B2'
     ws.auto_filter.ref = f'A1:{get_column_letter(len(cols))}{len(casos) + 1}'
 
-    # ---------------- Análise - <revisor> ----------------
-    info_heads = [h for h, _ in INFO_COLUMNS]
-    fill_heads = [h for h, _, _ in FILL_COLUMNS]
-    for who in REVIEWERS:
-        ws = wb.create_sheet(f'Análise - {who}')
-        mine = [c for c in casos if who in c['revisores']]
-        header(ws, 1, info_heads + fill_heads, [w for _, w in INFO_COLUMNS] + [w for _, w, _ in FILL_COLUMNS])
-        for k in range(len(info_heads) + 1, len(info_heads) + len(fill_heads) + 1):
-            ws.cell(row=1, column=k).fill = PatternFill('solid', fgColor='B7791F')
-        for i, c in enumerate(mine, 2):
-            other = [p for p in c['revisores'] if p != who]
-            vals = [c['id'], c['grupo'], ('com ' + other[0]) if other else 'só você', c['projeto'], c['arquivo'], None,
-                    'testes' if c['modo'] == 'testes' else 'arquivo', c['OA'], c['DF'], c['CF'], c['pares'], c['diretos'], c['transitivos'],
-                    c['via_parametro'], c['mesma_funcao'], c['pares_resumo']]
-            for k, v in enumerate(vals, 1):
-                ws.cell(row=i, column=k, value=v).alignment = WRAP
-            link = ws.cell(row=i, column=6, value='abrir pasta')
-            link.hyperlink = gh + c['pasta']
-            link.font = Font(color='0563C1', underline='single')
-            ws.cell(row=i, column=2).fill = GROUP[c['grupo']]
-            for k, h in enumerate(fill_heads, len(info_heads) + 1):
-                cell = ws.cell(row=i, column=k, value=kept.get(who, {}).get(c['id'], {}).get(h))
-                cell.fill = FILL_IN
-                cell.alignment = WRAP
-            ws.row_dimensions[i].height = 45
-        last = len(mine) + 1
-        for k, (h, _, options) in enumerate(FILL_COLUMNS, len(info_heads) + 1):
-            if options:
-                dv = DataValidation(type='list', formula1='"' + ','.join(options) + '"', allow_blank=True)
-                dv.error = 'Escolha uma opção da lista'
-                ws.add_data_validation(dv)
-                dv.add(f'{get_column_letter(k)}2:{get_column_letter(k)}{last}')
-        ws.freeze_panes = 'C2'
-        ws.auto_filter.ref = f'A1:{get_column_letter(len(info_heads) + len(fill_heads))}{last}'
-
-    # ---------------- Concordância ----------------
-    ws = wb.create_sheet('Concordância')
-    verdict_col = get_column_letter(len(info_heads) + 1)
-    type_col = get_column_letter(len(info_heads) + 2)
-    cols = ['Caso', 'Grupo', 'Revisores'] + [f'{p}: interferência' for p in REVIEWERS] + [f'{p}: tipo' for p in REVIEWERS] + ['Concordam?', 'Veredito final (após discussão)', 'Tipo final']
-    header(ws, 1, cols, [7, 7, 18, 14, 14, 14, 11, 11, 11, 13, 22, 12])
-    for i, c in enumerate(casos, 2):
-        ws.cell(row=i, column=1, value=c['id'])
-        ws.cell(row=i, column=2, value=c['grupo']).fill = GROUP[c['grupo']]
-        ws.cell(row=i, column=3, value=' + '.join(c['revisores']))
-        for k, p in enumerate(REVIEWERS):
-            for off, col in ((4, verdict_col), (7, type_col)):
-                ref = f"'Análise - {p}'"
-                f = f'=IF(ISNUMBER(SEARCH("{p}",$C{i})),IFERROR(INDEX({ref}!${col}:${col},MATCH($A{i},{ref}!$A:$A,0))&"",""),"—")'
-                ws.cell(row=i, column=off + k, value=f)
-        if len(c['revisores']) == 2:
-            a_, b_ = [get_column_letter(4 + REVIEWERS.index(p)) for p in c['revisores']]
-            ws.cell(row=i, column=10, value=f'=IF(OR({a_}{i}="",{b_}{i}=""),"pendente",IF({a_}{i}={b_}{i},"sim","não"))')
-        else:
-            ws.cell(row=i, column=10, value='um revisor')
-        for k, h in ((11, FINAL_COLUMNS[0]), (12, FINAL_COLUMNS[1])):
-            ws.cell(row=i, column=k, value=kept.get('_final', {}).get(c['id'], {}).get(h)).fill = FILL_IN
-    last = len(casos) + 1
-    ws.conditional_formatting.add(f'J2:J{last}', CellIsRule(operator='equal', formula=['"não"'], fill=PatternFill('solid', fgColor='F4CCCC')))
-    ws.conditional_formatting.add(f'J2:J{last}', CellIsRule(operator='equal', formula=['"sim"'], fill=PatternFill('solid', fgColor='D9EAD3')))
-    dv = DataValidation(type='list', formula1='"Sim,Não,Dúvida"', allow_blank=True)
-    ws.add_data_validation(dv)
-    dv.add(f'K2:K{last}')
-    dv2 = DataValidation(type='list', formula1='"OA,DF,CF,Mais de um,Nenhum"', allow_blank=True)
-    ws.add_data_validation(dv2)
-    dv2.add(f'L2:L{last}')
-    s = last + 2
-    ws.cell(row=s, column=1, value='Resumo').font = Font(bold=True, size=12)
-    summary = [
-        ('Casos com dois revisores', f'=COUNTIF(J2:J{last},"sim")+COUNTIF(J2:J{last},"não")+COUNTIF(J2:J{last},"pendente")'),
-        ('Já avaliados pelos dois', f'=COUNTIF(J2:J{last},"sim")+COUNTIF(J2:J{last},"não")'),
-        ('Concordam', f'=COUNTIF(J2:J{last},"sim")'),
-        ('Concordância (%)', f'=IFERROR(C{s + 3}/C{s + 2},"")'),
-        ('Veredito final: interferência real', f'=COUNTIF(K2:K{last},"Sim")'),
-        ('Veredito final: falso positivo', f'=COUNTIF(K2:K{last},"Não")'),
-        ('Veredito final: dúvida', f'=COUNTIF(K2:K{last},"Dúvida")'),
-    ]
-    for j, (k, f) in enumerate(summary, s + 1):
-        ws.cell(row=j, column=1, value=k)
-        ws.merge_cells(start_row=j, start_column=1, end_row=j, end_column=2)
-        c = ws.cell(row=j, column=3, value=f)
-        if '%' in k:
-            c.number_format = '0%'
-    ws.freeze_panes = 'D2'
+    # ---------------- Análise manual (ou Conflitos sorteados, sem a análise) ----------------
+    if manual:
+        copy_sheet(manual, wb.create_sheet(MANUAL_SHEET))
+        write_manual_csv(manual, MANUAL_CSV)
+    else:
+        sample_sheet(wb, casos, kept, gh)
 
     # ---------------- Amanda (OA) ----------------
+    amanda_and_suites(wb, suites)
+    if os.path.exists(TRANSLATION_STUDY):
+        copy_sheet(load_workbook(TRANSLATION_STUDY)['Traduções (Italo)'], wb['Traduções (Italo)'])
+
+    wb.save(a.out)
+    if manual:
+        print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; aba "{MANUAL_SHEET}" copiada de {os.path.relpath(MANUAL_FILE)}; CSV em {os.path.relpath(MANUAL_CSV)})')
+    else:
+        filled = sum(len(v) for v in kept.values())
+        print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; respostas da análise manual mantidas: {filled})')
+
+
+def sample_sheet(wb, casos, kept, gh):
+    """Aba "Conflitos sorteados": um registro sorteado por amostra, vazia, como modelo para a análise manual."""
+    ws = wb.create_sheet(SAMPLE_SHEET)
+    rng = random.Random(SAMPLE_SEED)
+    ROLE = {'DF': ('produz', 'consome'), 'OA': ('sobrescreve', 'foi sobrescrita'), 'CF': ('valor de L', 'valor de R')}
+    cols = ['Caso', 'Grupo', 'Projeto', 'Arquivo', 'Pasta no GitHub', 'Ocorrência detectada (# no README)', 'Tipo', 'Natureza', 'Registros iguais',
+            'Linha 1', 'Código da linha 1', 'De onde veio a branch (1)', 'Linha 2', 'Código da linha 2', 'De onde veio a branch (2)',
+            'Base (CF)', 'Código da base', 'Estado', 'Pilha de chamadas', 'Como a ferramenta chegou à ocorrência (automático)']
+    fill_heads = [h for h, _, _ in SAMPLE_FILL]
+    widths = [7, 7, 18, 26, 12, 16, 6, 11, 9, 16, 50, 34, 16, 50, 34, 10, 40, 24, 22, 40] + [w for _, w, _ in SAMPLE_FILL]
+    header(ws, 1, cols + fill_heads, widths)
+    for k in range(len(cols) + 1, len(cols) + len(fill_heads) + 1):
+        ws.cell(row=1, column=k).fill = PatternFill('solid', fgColor='B7791F')
+    for i, c in enumerate(casos, 2):
+        records = [(g['n'], ch) for g in c['conflitos'] for ch in g['chaves']]
+        n_pick, _ = rng.choice(sorted(records))
+        g = next(x for x in c['conflitos'] if x['n'] == n_pick)
+        r1, r2 = ROLE[g['tipo']]
+        vals = [c['id'], c['grupo'], c['projeto'].split('__')[1], c['arquivo'], None, f"#{g['n']} de {len(c['conflitos'])}", g['tipo'], g['natureza'],
+                g['registros'], f"{g['primeiro']} {g['linha1']} ({r1})", g['codigo1'], g['origem1'] or 'linha alterada por esse lado',
+                f"{g['segundo']} {g['linha2']} ({r2})", g['codigo2'], g['origem2'] or 'linha alterada por esse lado',
+                g['base'], g['codigo_base'], g['alvos'], g['pilha'], how_detected(g)]
+        for k, v in enumerate(vals, 1):
+            ws.cell(row=i, column=k, value=v).alignment = WRAP
+        link = ws.cell(row=i, column=5, value='abrir pasta')
+        link.hyperlink = gh + c['pasta']
+        link.font = Font(color='0563C1', underline='single')
+        ws.cell(row=i, column=2).fill = GROUP[c['grupo']]
+        for k, h in enumerate(fill_heads, len(cols) + 1):
+            cell = ws.cell(row=i, column=k, value=kept.get('_sorteio', {}).get(c['id'], {}).get(h))
+            cell.fill = FILL_IN
+            cell.alignment = WRAP
+        ws.row_dimensions[i].height = 60
+    last = len(casos) + 1
+    for k, (h, _, options) in enumerate(SAMPLE_FILL, len(cols) + 1):
+        if options:
+            dv = DataValidation(type='list', formula1='"' + ','.join(options) + '"', allow_blank=True)
+            ws.add_data_validation(dv)
+            dv.add(f'{get_column_letter(k)}2:{get_column_letter(k)}{last}')
+    ws.freeze_panes = 'B2'
+    ws.auto_filter.ref = f'A1:{get_column_letter(len(cols) + len(fill_heads))}{last}'
+    note = last + 2
+    ws.cell(row=note, column=1, value=f'Uma ocorrência sorteada por amostra (uniforme entre os registros da amostra, semente {SAMPLE_SEED}). O número # é o do README.md e do merge_anotado.js do caso. "De onde veio a branch": quando a linha não foi alterada por aquele lado, ela herdou a branch de uma chamada feita numa linha alterada (julgue a linha indicada) ou faz parte de um comando de várias linhas. A coluna "Como a ferramenta chegou à ocorrência" é automática (sai dos dados). Para cada ocorrência, avalie: (1) o tipo de fluxo detectado (OA, DF ou CF) e justificativa; (2) se houve interferência (Triângulo superior, Triângulo lateral ou Losango); e (3) se há possível conflito semântico.').alignment = WRAP
+    ws.merge_cells(start_row=note, start_column=1, end_row=note, end_column=12)
+    ws.row_dimensions[note].height = 75
+
+
+def amanda_and_suites(wb, suites):
+    """Abas das suítes com gabarito: Amanda (OA), DF-CF (13), Traduções (Italo) e Toys."""
     ws = wb.create_sheet('Amanda (OA)')
     oa = suites['oa']
     cnt = Counter(r['estado'] for r in oa)
@@ -509,10 +562,6 @@ def main():
     for row in ws.iter_rows(min_row=4, min_col=6, max_col=8):
         for c in row:
             c.value = num(c.value)
-
-    wb.save(a.out)
-    filled = sum(len(v) for v in kept.values())
-    print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; respostas da análise manual mantidas: {filled})')
 
 
 if __name__ == '__main__':

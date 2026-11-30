@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **A** (conflito direto, mesma função) |
-| Revisores | Felipe, Priscila |
 | Projeto | [tj__commander.js](https://github.com/tj/commander.js) |
 | Merge | [`6ccb63972e`](https://github.com/tj/commander.js/commit/6ccb63972e67d1a2aa52b8e42408dd28078770bc) (2011-12-04T19:41:40+00:00) |
 | Base / Left / Right | [`41fdf892`](https://github.com/tj/commander.js/blob/41fdf8924a3527872b1013dcaca761f003950f96/lib/commander.js) / [`ba74d56e`](https://github.com/tj/commander.js/blob/ba74d56e27e07a5b10b8c545e60b35c75b875820/lib/commander.js) / [`4788f703`](https://github.com/tj/commander.js/blob/4788f703fea0d04535df3b3ca66e60ab82777590/lib/commander.js) |
@@ -18,7 +17,7 @@ callback de exports.on (argumento 2) |
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -946,9 +945,9 @@ Estado: `Array#835.0` · registros: 1
 
 Pilha de chamadas no momento: commander.js:349 → commander.js:399 → commander.js:208
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [tj__commander.js](https://github.com/tj/commander.js) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

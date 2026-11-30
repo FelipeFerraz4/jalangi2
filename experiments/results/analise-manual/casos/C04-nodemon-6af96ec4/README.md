@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **A** (conflito direto, mesma função) |
-| Revisores | Italo |
 | Projeto | [remy__nodemon](https://github.com/remy/nodemon) |
 | Merge | [`6af96ec4c4`](https://github.com/remy/nodemon/commit/6af96ec4c400578ab98f498eadbfe28d1cc0f6de) (2014-12-05T09:26:02+00:00) |
 | Base / Left / Right | [`01e6a5f7`](https://github.com/remy/nodemon/blob/01e6a5f78ea5e1f577cc3372be1282c160a9cc10/lib/monitor/watch.js) / [`f9e056b6`](https://github.com/remy/nodemon/blob/f9e056b6502801a707c3c2fa5d794550b42781c9/lib/monitor/watch.js) / [`e35a85ae`](https://github.com/remy/nodemon/blob/e35a85ae153b0b88303d83a0ef25e5a6d51ba335/lib/monitor/watch.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -62,9 +61,9 @@ Estado: `pathIsDir` · registros: 1
 
 Pilha de chamadas no momento: watch.js:249 → watch.js:141 → watch.js:36 → watch.js:37 → watch.js:186
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [remy__nodemon](https://github.com/remy/nodemon) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **C** (só transitivo ou arquivo gerado: suspeito) |
-| Revisores | Felipe |
 | Projeto | [parallax__jsPDF](https://github.com/parallax/jsPDF) |
 | Merge | [`aa096114eb`](https://github.com/parallax/jsPDF/commit/aa096114eb8b151b9a069bec2dfa8cc9e2b93110) (2012-12-30T00:00:43+00:00) |
 | Base / Left / Right | [`9c0f72be`](https://github.com/parallax/jsPDF/blob/9c0f72be1b61e2cbd2f14b0b28d7ddbb6df4bbc9/dist/jspdf.min.js) / [`00bf48e4`](https://github.com/parallax/jsPDF/blob/00bf48e4c985485212e3474860084720c9275f9e/dist/jspdf.min.js) / [`c3974c93`](https://github.com/parallax/jsPDF/blob/c3974c93ded32cad93c226b8036a922b80b81f8b/dist/jspdf.min.js) |
@@ -43,7 +42,7 @@ IIFE > w > p.setF [continua nos diffs e no manifesto JSON] |
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -201,9 +200,9 @@ Estado: `a` · registros: 1
 
 Pilha de chamadas no momento: jspdf.min.js:54 → jspdf.min.js:62
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [parallax__jsPDF](https://github.com/parallax/jsPDF) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

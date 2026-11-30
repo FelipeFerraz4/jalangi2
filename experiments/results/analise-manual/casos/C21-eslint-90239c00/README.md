@@ -3,7 +3,6 @@
 | | |
 |---|---|
 | Grupo | **C** (só transitivo ou arquivo gerado: suspeito) |
-| Revisores | Felipe, Priscila |
 | Projeto | [eslint__eslint](https://github.com/eslint/eslint) |
 | Merge | [`90239c00a9`](https://github.com/eslint/eslint/commit/90239c00a9ced51f378ed0669a44437e78ddeafb) (2015-01-24T17:53:23+00:00) |
 | Base / Left / Right | [`81d0a986`](https://github.com/eslint/eslint/blob/81d0a986d2b1b7cf1c44d6525f37dba5ff56b477/lib/eslint.js) / [`ba775ef2`](https://github.com/eslint/eslint/blob/ba775ef2c1ebd1dd3f4bffa7fb130ff0a1e1f116/lib/eslint.js) / [`b83a6ba2`](https://github.com/eslint/eslint/blob/b83a6ba230a1531f71b58ee54ac3ef1bdc644b8a/lib/eslint.js) |
@@ -14,7 +13,7 @@
 
 Como ler: **DF** a linha de um lado produz um valor que a linha do outro lado consome; **OA** a escrita de um lado sobrescreve a do outro com valor diferente; **CF** valores de L e de R se encontram num comando da base. *Direto*: o valor vai da escrita ao uso sem passar por outros valores; *transitivo*: passa (x → y → uso); *via parâmetro*: entrou numa função por parâmetro (mais sujeito a falso positivo).
 
-Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada.
+Arquivos: `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou em relação à base. **As linhas abaixo são do `merge.js`**, que é a versão executada. **`merge_anotado.js`** é o mesmo `merge.js` com `// [L]`, `// [R]` e a participação em cada conflito no fim das linhas (a numeração não muda; legenda no fim do arquivo).
 
 ## Conflitos (por par de linhas)
 
@@ -51,9 +50,9 @@ Estado: `scope` · registros: 1
 
 Pilha de chamadas no momento: eslint.js:636 → eslint.js:643
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba do seu nome, linha deste caso.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [eslint__eslint](https://github.com/eslint/eslint) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.
