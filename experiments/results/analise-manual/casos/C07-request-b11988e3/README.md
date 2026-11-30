@@ -28,9 +28,9 @@ Estado: `user`, `pass` · registros: 1
 
 Pilha de chamadas no momento: index.js:824 → index.js:873 → index.js:148 → index.js:1227 → index.js:124 → index.js:313
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba **Conflitos sorteados**, linha deste caso: um destes conflitos foi sorteado para a análise manual.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [request__request](https://github.com/request/request) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

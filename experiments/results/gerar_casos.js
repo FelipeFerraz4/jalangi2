@@ -12,7 +12,7 @@
 //   A  conflito direto (ou OA) e Left e Right alteraram a mesma função (Newminerjs): candidato mais forte
 //   B  conflito direto, em funções diferentes ou sem correspondência estática: interferência indireta
 //   C  só conflitos transitivos, ou arquivo gerado/minificado: suspeito de falso positivo
-// A análise manual é feita por conflito: a planilha sorteia um conflito de cada caso (aba "Conflitos sorteados").
+// A análise manual é feita por registro: um sorteado de cada caso, mais o único OA (analise-manual/analise_manual.xlsx).
 //
 // Uso: node experiments/results/gerar_casos.js [--wild ~/Documentos/wild] [--run lote]
 const fs = require('fs');
@@ -212,7 +212,7 @@ function main() {
             md.push('');
         }
         writeAnnotated(dir, r, m, pairs, mergeLines);
-        md.push('## Para preencher', '', 'Na planilha `experiments/results/resultados.xlsx`, aba **Conflitos sorteados**, linha deste caso: um destes conflitos foi sorteado para a análise manual.', '');
+        md.push('## Análise manual', '', 'Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).', '');
         md.push(`---`, `Arquivos de código copiados de [${r.projeto}](${url}) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.`);
         fs.writeFileSync(path.join(dir, 'README.md'), md.join('\n') + '\n');
 
@@ -240,12 +240,13 @@ function main() {
     const idx = [];
     idx.push('# Análise manual dos conflitos do lote', '');
     idx.push(`As ${meta.length} amostras em que a análise dinâmica detectou conflito no lote completo (976 amostras de merges reais, coleta Newminerjs). Cada pasta tem tudo o que é preciso para julgar o caso sem rodar nada.`, '');
-    idx.push('## Como fazer', '');
-    idx.push('A análise é **por conflito**: um conflito foi sorteado de cada caso (29 no total, semente fixa), e cada um é julgado como interferência real ou falso positivo.', '');
-    idx.push('1. Abra a planilha [`../resultados.xlsx`](../resultados.xlsx), aba **Conflitos sorteados**: uma linha por caso, com o conflito sorteado (o número # é o do README do caso), as duas linhas, o código e de onde veio a branch de cada linha.');
-    idx.push('2. Abra a pasta do caso. `merge_anotado.js` é o `merge.js` com `[L]`, `[R]` e o papel de cada linha nos conflitos (`◀ #n`); o `README.md` lista os conflitos; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou; `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões.');
-    idx.push('3. Se uma linha do conflito não foi alterada por aquele lado ("herdou"), julgue a mudança verdadeira, isto é, a linha indicada. Compare base + só L, base + só R e o merge: o merge tem um comportamento que nenhum dos dois produz sozinho, ou quebra o que um dos lados queria?');
-    idx.push('4. Preencha as colunas amarelas da linha do caso.', '');
+    idx.push('## Como foi feita', '');
+    idx.push(`Foram analisados 30 registros: um sorteado de cada caso (${meta.length}, uniforme entre os registros do caso, semente fixa) e o único OA, que não foi sorteado (C30, da mesma amostra do C10). Cada autor analisou 10 (C01 a C10 Felipe, C11 a C20 Italo, C21 a C30 Priscila), com os critérios de [\`CRITERIOS_FELIPE.md\`](CRITERIOS_FELIPE.md): o fluxo existe no código? houve interferência (triângulo superior, triângulo lateral ou losango)? é um possível conflito semântico?`, '');
+    idx.push('As respostas estão em [`analise_manual.xlsx`](analise_manual.xlsx), com uma cópia em [`analise_manual.csv`](analise_manual.csv) para ler no GitHub. Edite só o `.xlsx`: o `make planilha` copia a aba para [`../resultados.xlsx`](../resultados.xlsx) e regrava o `.csv`. "BUG:" no início das observações marca erro de atribuição de linhas da ferramenta.', '');
+    idx.push('Para julgar um caso:', '');
+    idx.push('1. Abra a pasta do caso. `merge_anotado.js` é o `merge.js` com `[L]`, `[R]` e o papel de cada linha nos conflitos (`◀ #n`, o mesmo número da planilha); o `README.md` lista os conflitos; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou; `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões.');
+    idx.push('2. Se uma linha do conflito não foi alterada por aquele lado ("herdou"), veja de onde veio a branch: herança pela chamada, comando de várias linhas ou linha igual nos dois lados.');
+    idx.push('3. Compare o valor do estado envolvido nas quatro versões (base, left, right e merge) para decidir se houve interferência.', '');
     idx.push('**Grupos.** A: conflito direto e Left e Right alteraram a mesma função (candidatos mais fortes). B: conflito direto em funções diferentes ou sem correspondência estática (interferência indireta: o que distingue a análise dinâmica). C: só conflitos transitivos, ou arquivo gerado/minificado (suspeitos de falso positivo).', '');
     idx.push('| Caso | Grupo | Projeto | Arquivo | Executado por | OA/DF/CF | Conflitos | Mesma função? |', '|---|:-:|---|---|---|---|--:|---|');
     for (const c of meta) {

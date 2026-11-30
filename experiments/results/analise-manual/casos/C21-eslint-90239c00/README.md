@@ -50,9 +50,9 @@ Estado: `scope` · registros: 1
 
 Pilha de chamadas no momento: eslint.js:636 → eslint.js:643
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba **Conflitos sorteados**, linha deste caso: um destes conflitos foi sorteado para a análise manual.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [eslint__eslint](https://github.com/eslint/eslint) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

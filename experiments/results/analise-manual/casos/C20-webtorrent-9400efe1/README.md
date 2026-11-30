@@ -107,9 +107,9 @@ Estado: `Torrent#545.parsedTorrent`, `Torrent#661.parsedTorrent`, `Torrent#711.p
 // R 244    self.parsedTorrent.urlList.forEach(self.addWebPeer.bind(self))   // consome
 ```
 
-## Para preencher
+## Análise manual
 
-Na planilha `experiments/results/resultados.xlsx`, aba **Conflitos sorteados**, linha deste caso: um destes conflitos foi sorteado para a análise manual.
+Um destes conflitos foi sorteado para a análise manual; o julgamento está em `experiments/results/analise-manual/analise_manual.xlsx` (aba **Análise manual**, linha deste caso).
 
 ---
 Arquivos de código copiados de [webtorrent__webtorrent](https://github.com/webtorrent/webtorrent) para fins de pesquisa; pertencem aos autores do projeto e seguem a licença dele.

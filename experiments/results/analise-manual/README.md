@@ -2,14 +2,17 @@
 
 As 29 amostras em que a análise dinâmica detectou conflito no lote completo (976 amostras de merges reais, coleta Newminerjs). Cada pasta tem tudo o que é preciso para julgar o caso sem rodar nada.
 
-## Como fazer
+## Como foi feita
 
-A análise é **por conflito**: um conflito foi sorteado de cada caso (29 no total, semente fixa), e cada um é julgado como interferência real ou falso positivo.
+Foram analisados 30 registros: um sorteado de cada caso (29, uniforme entre os registros do caso, semente fixa) e o único OA, que não foi sorteado (C30, da mesma amostra do C10). Cada autor analisou 10 (C01 a C10 Felipe, C11 a C20 Italo, C21 a C30 Priscila), com os critérios de [`CRITERIOS_FELIPE.md`](CRITERIOS_FELIPE.md): o fluxo existe no código? houve interferência (triângulo superior, triângulo lateral ou losango)? é um possível conflito semântico?
 
-1. Abra a planilha [`../resultados.xlsx`](../resultados.xlsx), aba **Conflitos sorteados**: uma linha por caso, com o conflito sorteado (o número # é o do README do caso), as duas linhas, o código e de onde veio a branch de cada linha.
-2. Abra a pasta do caso. `merge_anotado.js` é o `merge.js` com `[L]`, `[R]` e o papel de cada linha nos conflitos (`◀ #n`); o `README.md` lista os conflitos; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou; `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões.
-3. Se uma linha do conflito não foi alterada por aquele lado ("herdou"), julgue a mudança verdadeira, isto é, a linha indicada. Compare base + só L, base + só R e o merge: o merge tem um comportamento que nenhum dos dois produz sozinho, ou quebra o que um dos lados queria?
-4. Preencha as colunas amarelas da linha do caso.
+As respostas estão em [`analise_manual.xlsx`](analise_manual.xlsx), com uma cópia em [`analise_manual.csv`](analise_manual.csv) para ler no GitHub. Edite só o `.xlsx`: o `make planilha` copia a aba para [`../resultados.xlsx`](../resultados.xlsx) e regrava o `.csv`. "BUG:" no início das observações marca erro de atribuição de linhas da ferramenta.
+
+Para julgar um caso:
+
+1. Abra a pasta do caso. `merge_anotado.js` é o `merge.js` com `[L]`, `[R]` e o papel de cada linha nos conflitos (`◀ #n`, o mesmo número da planilha); o `README.md` lista os conflitos; `diff_left.diff` e `diff_right.diff` mostram o que cada lado mudou; `base.js`, `left.js`, `right.js` e `merge.js` são as quatro versões.
+2. Se uma linha do conflito não foi alterada por aquele lado ("herdou"), veja de onde veio a branch: herança pela chamada, comando de várias linhas ou linha igual nos dois lados.
+3. Compare o valor do estado envolvido nas quatro versões (base, left, right e merge) para decidir se houve interferência.
 
 **Grupos.** A: conflito direto e Left e Right alteraram a mesma função (candidatos mais fortes). B: conflito direto em funções diferentes ou sem correspondência estática (interferência indireta: o que distingue a análise dinâmica). C: só conflitos transitivos, ou arquivo gerado/minificado (suspeitos de falso positivo).
 

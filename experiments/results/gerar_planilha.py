@@ -1,14 +1,19 @@
 """Gera experiments/results/resultados.xlsx, que concentra todos os resultados do trabalho.
 
 Abas: Leia-me, Funil, Resultado consolidado, Projetos, Amostras, Conflitos, Mesma função, Casos (29),
-Conflitos sorteados, Amanda (OA), DF-CF (13), Traduções (Italo), Toys.
+Análise manual, Amanda (OA), DF-CF (13), Traduções (Italo), Toys.
 
-Se o arquivo já existir, o que foi preenchido na aba "Conflitos sorteados" é lido e mantido (casado pelo
-número do caso), então a planilha pode ser regenerada depois de a análise manual começar.
+A análise manual fica num arquivo próprio, experiments/results/analise-manual/analise_manual.xlsx (aba
+"Análise manual"), que é a fonte: a aba é copiada para resultados.xlsx a cada geração, e uma cópia em CSV
+(analise_manual.csv) é gravada ao lado para leitura no GitHub. Edite a análise só no analise_manual.xlsx.
+Sem esse arquivo, a aba "Conflitos sorteados" é gerada vazia (um registro sorteado por amostra), como modelo
+para refazer a análise; o que já estiver preenchido nela em resultados.xlsx é mantido.
 
 Entradas:
   dados/lote/{resultados,conflitos,resumo_projetos,tabela_mesma_funcao}.csv  (lote publicado; --lote para outro)
   experiments/results/analise-manual/casos.json   (gerar_casos.js)
+  experiments/results/analise-manual/analise_manual.xlsx (análise manual; opcional)
+  experiments/results/dados/estudo_traducao_italo.xlsx   (estudo de tradução do Italo, colado em "Traduções (Italo)"; opcional)
   experiments/results/dados/suites.json           (coletar_suites.js)
   dados/coleta/newminerjs_resumo.json             (funil da coleta; cópia do dataset/resumo.json do Newminerjs)
 
@@ -17,6 +22,7 @@ A raiz dos dados vem da variável DADOS (padrão: a pasta dados/ do repositório
 Requer openpyxl (pip install openpyxl).
 """
 import argparse
+import copy
 import csv
 import json
 import os
@@ -57,21 +63,26 @@ FILL_COLUMNS = [
     ('Observações', 40, None),
 ]
 SAMPLE_SHEET = 'Conflitos sorteados'
+MANUAL_FILE = os.path.join(HERE, 'analise-manual', 'analise_manual.xlsx')
+MANUAL_CSV = os.path.join(HERE, 'analise-manual', 'analise_manual.csv')
+MANUAL_SHEET = 'Análise manual'
+# Estudo de tradução do Italo (custo em tokens, resultado por amostra, todas as execuções, achados), mantido
+# à mão a partir do tjtjdf: é colado na aba "Traduções (Italo)", nas mesmas linhas, abaixo do que é gerado
+TRANSLATION_STUDY = os.path.join(HERE, 'dados', 'estudo_traducao_italo.xlsx')
 SAMPLE_SEED = 20261123  # 1 conflito sorteado por amostra; semente fixa para o sorteio ser reproduzível
-# Colunas que o revisor preenche. O "como a ferramenta chegou ao conflito" não está aqui: sai dos dados (coluna automática)
+# Colunas que o revisor preenche. O "como a ferramenta chegou à ocorrência" não está aqui: sai dos dados (coluna automática)
 SAMPLE_FILL = [
-    ('Existe um conflito do tipo que a ferramenta mencionou, justifique?', 45, None),
-    ('Interferência é real?', 14, ['Sim', 'Não', 'Dúvida']),
-    ('Se não é interferência ou tem dúvida, explique por que não é interferência', 45, None),
+    ('Tipo de fluxo detectado e justificativa', 45, None),
+    ('Teve interferência?', 14, ['Sim', 'Não']),
+    ('Tipo de interferência', 24, ['Triângulo superior', 'Triângulo lateral', 'Losango', 'Mais de um', 'N/A']),
+    ('Possíveis conflitos semânticos', 16, ['Sim', 'Não', 'Inconclusivo']),
+    ('Justificativa (interferência / possível conflito semântico)', 45, None),
     ('Evidência', 50, None),
     ('Confiança', 11, ['Alta', 'Média', 'Baixa']),
     ('Observações', 40, None),
 ]
 # Nomes que essas colunas já tiveram: as respostas gravadas com eles também são lidas ao regenerar
 SAMPLE_ALIASES = {
-    'Interferência real?': 'Interferência é real?',
-    'Por que não é interferência (se Não ou Dúvida)': 'Se não é interferência ou tem dúvida, explique por que não é interferência',
-    'Se não ou dúvida: motivo': 'Se não é interferência ou tem dúvida, explique por que não é interferência',
     'Evidência (trecho de código e justificativa)': 'Evidência',
 }
 
@@ -151,6 +162,39 @@ def title(ws, text, row=1, size=14):
     ws.cell(row=row, column=1, value=text).font = Font(bold=True, size=size)
 
 
+def copy_sheet(src, dst):
+    """Copia valores, estilos, larguras, alturas, células mescladas, links, filtros e listas de uma aba para outra."""
+    for row in src.iter_rows():
+        for c in row:
+            d = dst.cell(row=c.row, column=c.column, value=c.value)
+            if c.has_style:
+                d.font, d.fill, d.border = copy.copy(c.font), copy.copy(c.fill), copy.copy(c.border)
+                d.alignment, d.number_format, d.protection = copy.copy(c.alignment), c.number_format, copy.copy(c.protection)
+            if c.hyperlink:
+                d.hyperlink = c.hyperlink.target
+    for key, dim in src.column_dimensions.items():
+        dst.column_dimensions[key].width = dim.width
+    for key, dim in src.row_dimensions.items():
+        dst.row_dimensions[key].height = dim.height
+    for rng in src.merged_cells.ranges:
+        dst.merge_cells(str(rng))
+    for dv in src.data_validations.dataValidation:
+        dst.add_data_validation(copy.copy(dv))
+    if src.freeze_panes:
+        dst.freeze_panes = src.freeze_panes
+    if src.auto_filter.ref:
+        dst.auto_filter.ref = src.auto_filter.ref
+
+
+def write_manual_csv(ws, path):
+    """Grava a aba da análise manual em CSV (separador ;), só as linhas com conteúdo."""
+    with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f, delimiter=';')
+        for row in ws.iter_rows(values_only=True):
+            if any(v not in (None, '') for v in row):
+                w.writerow(['' if v is None else v for v in row])
+
+
 def keep_manual(path):
     """Lê o que já foi preenchido nas abas de revisor: {revisor: {caso: {coluna: valor}}}."""
     kept = {}
@@ -195,7 +239,8 @@ def main():
     casos = json.load(open(os.path.join(HERE, 'analise-manual', 'casos.json'), encoding='utf-8'))
     suites = json.load(open(os.path.join(HERE, 'dados', 'suites.json'), encoding='utf-8'))
     nm = json.load(open(a.resumo_coleta, encoding='utf-8'))
-    kept = keep_manual(a.out)
+    manual = load_workbook(MANUAL_FILE)[MANUAL_SHEET] if os.path.exists(MANUAL_FILE) else None
+    kept = {} if manual else keep_manual(a.out)
     gh = GITHUB.format(branch=a.branch)
     case_of = {c['sample_id']: c['id'] for c in casos}
 
@@ -215,7 +260,7 @@ def main():
     ws.column_dimensions['B'].width = 110
     title(ws, 'Resultados: análise dinâmica de conflitos de merge (OA, DF, CF) com Jalangi2')
     lines = [
-        ('Gerada por', 'experiments/results/gerar_planilha.py (não edite as abas de dados à mão: regenere). A aba "Conflitos sorteados" pode ser preenchida e é mantida ao regenerar.'),
+        ('Gerada por', 'experiments/results/gerar_planilha.py (não edite esta planilha à mão: regenere). A aba "Análise manual" é copiada de experiments/results/analise-manual/analise_manual.xlsx: edite a análise lá.'),
         ('Suítes', f'commit {suites["commit"]}, coletadas em {suites["gerado_em"][:10]} (experiments/results/coletar_suites.js)'),
         ('', ''),
         ('Funil', 'Da coleta Newminerjs (merges até 2015) até as amostras com conflito.'),
@@ -225,13 +270,13 @@ def main():
         ('Conflitos', 'Um registro de conflito por linha (375), com a direção e o caso da análise manual.'),
         ('Mesma função', 'Cruzamento com a análise estática do Newminerjs ("Left e Right alteraram a mesma função?").'),
         ('Casos (29)', 'As 29 amostras com conflito, com grupo e link da pasta no GitHub.'),
-        ('Conflitos sorteados', 'Um conflito sorteado de cada amostra (29), com as duas linhas, o código e de onde veio a branch, para avaliar conflito a conflito. Preencha só as colunas amarelas.'),
+        ('Análise manual', '30 registros analisados manualmente: um sorteado de cada amostra (29, semente 20261123) e o único OA, que não foi sorteado (C30, da mesma amostra do C10). Cada registro foi analisado por um autor (coluna "Analisado por"); "BUG:" no início das observações marca erro de atribuição de linhas da ferramenta.'),
         ('Amanda (OA)', '72 casos de Overriding Assignment do SCAz.js (Moraes et al., SBLP 2024).'),
         ('DF-CF (13)', '13 testes de DF e CF do conflict-static-analysis (Santos et al., 2023), traduções do Italo.'),
-        ('Traduções (Italo)', 'Os mesmos casos nas traduções A (JSweet), B (JSweet + IA) e C (só IA), mais 6 testes de confluência SVFA.'),
+        ('Traduções (Italo)', 'Os mesmos casos nas traduções A (JSweet), B (JSweet + IA) e C (só IA), mais 6 testes de confluência SVFA. Abaixo, o estudo de tradução do Italo (custo em tokens, resultado por amostra, execuções e achados), copiado de experiments/results/dados/estudo_traducao_italo.xlsx.'),
         ('Toys', '33 programas pequenos que exercitam cada regra da análise (sem gabarito).'),
         ('', ''),
-        ('Como fazer a análise manual', '1. Abra a aba "Conflitos sorteados": uma linha por caso, com um conflito sorteado. 2. Abra a pasta do caso (coluna "Pasta no GitHub"): merge_anotado.js mostra [L], [R] e o papel de cada linha nos conflitos (◀ #n, o mesmo número da aba); diff_left/diff_right mostram o que cada lado mudou. 3. Se uma linha "herdou" a branch, julgue a linha indicada. Compare base + só L, base + só R e o merge: o merge tem um comportamento que nenhum dos dois produz sozinho, ou quebra o que um lado queria? 4. Preencha as colunas amarelas.'),
+        ('Como fazer a análise manual', 'Os critérios estão em experiments/results/analise-manual/CRITERIOS_FELIPE.md. Para refazer do zero, gere a planilha sem o analise_manual.xlsx: sai a aba "Conflitos sorteados", vazia. 1. Abra essa aba: uma linha por caso, com um conflito sorteado. 2. Abra a pasta do caso (coluna "Pasta no GitHub"): merge_anotado.js mostra [L], [R] e o papel de cada linha nos conflitos (◀ #n, o mesmo número da aba); diff_left/diff_right mostram o que cada lado mudou. 3. Se uma linha "herdou" a branch, julgue a linha indicada. Compare base + só L, base + só R e o merge: o merge tem um comportamento que nenhum dos dois produz sozinho, ou quebra o que um lado queria? 4. Preencha as colunas amarelas.'),
         ('Grupos', 'A: conflito direto e mesma função (candidatos mais fortes). B: conflito direto em funções diferentes (interferência indireta). C: só transitivo ou arquivo gerado (suspeitos de falso positivo).'),
         ('Leitura de DF/OA/CF', 'DF: a linha de um lado produz um valor que a linha do outro lado consome. OA: a escrita de um lado sobrescreve a do outro com valor diferente. CF: valores de L e de R se encontram num comando da base. Direto: o valor vai da escrita ao uso; transitivo: passa por outros valores; via parâmetro: entrou numa função por parâmetro.'),
     ]
@@ -396,15 +441,36 @@ def main():
     ws.freeze_panes = 'B2'
     ws.auto_filter.ref = f'A1:{get_column_letter(len(cols))}{len(casos) + 1}'
 
-    # ---------------- Conflitos sorteados ----------------
+    # ---------------- Análise manual (ou Conflitos sorteados, sem a análise) ----------------
+    if manual:
+        copy_sheet(manual, wb.create_sheet(MANUAL_SHEET))
+        write_manual_csv(manual, MANUAL_CSV)
+    else:
+        sample_sheet(wb, casos, kept, gh)
+
+    # ---------------- Amanda (OA) ----------------
+    amanda_and_suites(wb, suites)
+    if os.path.exists(TRANSLATION_STUDY):
+        copy_sheet(load_workbook(TRANSLATION_STUDY)['Traduções (Italo)'], wb['Traduções (Italo)'])
+
+    wb.save(a.out)
+    if manual:
+        print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; aba "{MANUAL_SHEET}" copiada de {os.path.relpath(MANUAL_FILE)}; CSV em {os.path.relpath(MANUAL_CSV)})')
+    else:
+        filled = sum(len(v) for v in kept.values())
+        print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; respostas da análise manual mantidas: {filled})')
+
+
+def sample_sheet(wb, casos, kept, gh):
+    """Aba "Conflitos sorteados": um registro sorteado por amostra, vazia, como modelo para a análise manual."""
     ws = wb.create_sheet(SAMPLE_SHEET)
     rng = random.Random(SAMPLE_SEED)
     ROLE = {'DF': ('produz', 'consome'), 'OA': ('sobrescreve', 'foi sobrescrita'), 'CF': ('valor de L', 'valor de R')}
-    cols = ['Caso', 'Grupo', 'Projeto', 'Arquivo', 'Pasta no GitHub', 'Conflito (# no README)', 'Tipo', 'Natureza', 'Registros iguais',
+    cols = ['Caso', 'Grupo', 'Projeto', 'Arquivo', 'Pasta no GitHub', 'Ocorrência detectada (# no README)', 'Tipo', 'Natureza', 'Registros iguais',
             'Linha 1', 'Código da linha 1', 'De onde veio a branch (1)', 'Linha 2', 'Código da linha 2', 'De onde veio a branch (2)',
-            'Base (CF)', 'Código da base', 'Estado', 'Pilha de chamadas', 'Como a ferramenta chegou ao conflito (automático)']
+            'Base (CF)', 'Código da base', 'Estado', 'Pilha de chamadas', 'Como a ferramenta chegou à ocorrência (automático)']
     fill_heads = [h for h, _, _ in SAMPLE_FILL]
-    widths = [7, 7, 18, 26, 12, 10, 6, 11, 9, 16, 50, 34, 16, 50, 34, 10, 40, 24, 22, 40] + [w for _, w, _ in SAMPLE_FILL]
+    widths = [7, 7, 18, 26, 12, 16, 6, 11, 9, 16, 50, 34, 16, 50, 34, 10, 40, 24, 22, 40] + [w for _, w, _ in SAMPLE_FILL]
     header(ws, 1, cols + fill_heads, widths)
     for k in range(len(cols) + 1, len(cols) + len(fill_heads) + 1):
         ws.cell(row=1, column=k).fill = PatternFill('solid', fgColor='B7791F')
@@ -437,11 +503,13 @@ def main():
     ws.freeze_panes = 'B2'
     ws.auto_filter.ref = f'A1:{get_column_letter(len(cols) + len(fill_heads))}{last}'
     note = last + 2
-    ws.cell(row=note, column=1, value=f'Um conflito sorteado por amostra (uniforme entre os registros da amostra, semente {SAMPLE_SEED}). O número # é o do README.md e do merge_anotado.js do caso. "De onde veio a branch": quando a linha não foi alterada por aquele lado, ela herdou a branch de uma chamada feita numa linha alterada (julgue a linha indicada) ou faz parte de um comando de várias linhas. A coluna "Como a ferramenta chegou ao conflito" é automática (sai dos dados). Pergunta para o revisor: este conflito é uma interferência real (o comportamento do merge depende das duas mudanças juntas)? Se não, por quê, olhando o código?').alignment = WRAP
+    ws.cell(row=note, column=1, value=f'Uma ocorrência sorteada por amostra (uniforme entre os registros da amostra, semente {SAMPLE_SEED}). O número # é o do README.md e do merge_anotado.js do caso. "De onde veio a branch": quando a linha não foi alterada por aquele lado, ela herdou a branch de uma chamada feita numa linha alterada (julgue a linha indicada) ou faz parte de um comando de várias linhas. A coluna "Como a ferramenta chegou à ocorrência" é automática (sai dos dados). Para cada ocorrência, avalie: (1) o tipo de fluxo detectado (OA, DF ou CF) e justificativa; (2) se houve interferência (Triângulo superior, Triângulo lateral ou Losango); e (3) se há possível conflito semântico.').alignment = WRAP
     ws.merge_cells(start_row=note, start_column=1, end_row=note, end_column=12)
     ws.row_dimensions[note].height = 75
 
-    # ---------------- Amanda (OA) ----------------
+
+def amanda_and_suites(wb, suites):
+    """Abas das suítes com gabarito: Amanda (OA), DF-CF (13), Traduções (Italo) e Toys."""
     ws = wb.create_sheet('Amanda (OA)')
     oa = suites['oa']
     cnt = Counter(r['estado'] for r in oa)
@@ -494,10 +562,6 @@ def main():
     for row in ws.iter_rows(min_row=4, min_col=6, max_col=8):
         for c in row:
             c.value = num(c.value)
-
-    wb.save(a.out)
-    filled = sum(len(v) for v in kept.values())
-    print(f'→ {os.path.relpath(a.out)} ({len(wb.sheetnames)} abas; respostas da análise manual mantidas: {filled})')
 
 
 if __name__ == '__main__':
