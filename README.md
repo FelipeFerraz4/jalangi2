@@ -52,6 +52,11 @@ Foram analisados 30 registros: um sorteado de cada uma das 29 amostras com confl
 
 Os 8 erros da ferramenta vêm da atribuição de linhas: em todos, uma das linhas não foi alterada pelo lado indicado e herdou esse lado por uma chamada, por um comando de várias linhas ou por ser igual nos dois lados (item 2 de [`DECISOES_PENDENTES.md`](experiments/DECISOES_PENDENTES.md)).
 
+**Pendências.** Ficam para uma versão posterior à disciplina, numa branch pós-entrega:
+
+- corrigir as justificativas dos casos C15, C28 e C30 na análise manual (o C28 pode mudar o número de interferências);
+- incluir os testes extras de DF/CF do conflict-static-analysis.
+
 ## Como reproduzir
 
 Só precisa de **Docker** e **make**.
