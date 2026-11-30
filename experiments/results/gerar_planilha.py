@@ -189,7 +189,7 @@ def copy_sheet(src, dst):
 def write_manual_csv(ws, path):
     """Grava a aba da análise manual em CSV (separador ;), só as linhas com conteúdo."""
     with open(path, 'w', encoding='utf-8-sig', newline='') as f:
-        w = csv.writer(f, delimiter=';')
+        w = csv.writer(f, delimiter=';', lineterminator='\n')
         for row in ws.iter_rows(values_only=True):
             if any(v not in (None, '') for v in row):
                 w.writerow(['' if v is None else v for v in row])
